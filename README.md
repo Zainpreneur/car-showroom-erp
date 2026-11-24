@@ -1,104 +1,82 @@
-# 🚗 Car Showroom Business Software
+# AutoDesk ERP — Car Showroom Manager
 
-A full-stack business management system for a car showroom / dealership —
-inventory, customers, sales, employees, expenses, and a live dashboard.
-
-## Stack
-
-| Layer    | Technology |
-|----------|------------|
-| Frontend | React 18 + TypeScript + Vite + Tailwind CSS + Recharts |
-| Backend  | Node.js + Express + TypeScript |
-| Database | SQLite via Prisma ORM (swap to Postgres/MySQL by changing `DATABASE_URL` + the provider in `schema.prisma`) |
-| Auth     | JWT (JSON Web Tokens) + bcrypt password hashing |
+A comprehensive car showroom ERP built with **Next.js 16 App Router**, React 19, Tailwind CSS 4, Prisma and SQLite. It is a full conversion of the original React/Vite + Express application into a single Next.js application with server components, server actions and cookie-based authentication.
 
 ## Features
 
-- **Auth & roles** — JWT login, first-run admin bootstrap, ADMIN / MANAGER / SALESPERSON roles with route-level permission checks.
-- **Inventory management** — add/edit/delete vehicles, VIN, pricing, mileage, status (In Stock / Reserved / Sold), search & filter.
-- **Customer directory** — CRUD with search, purchase history per customer.
-- **Sales workflow** — record a sale against an in-stock vehicle and a customer; the vehicle automatically flips to Reserved/Sold; cancel/delete restores it to stock.
-- **Employee management** (Admin only) — create staff accounts, assign roles, activate/deactivate, safe-delete (auto-deactivates staff with sales history instead of destroying records).
-- **Expense tracking** — log operating costs by category.
-- **Dashboard** — live KPIs (inventory value, monthly/YTD revenue & profit, expenses), a 6-month revenue/profit trend chart, sales volume chart, and a recent-sales feed.
+- **Dashboard** — revenue, gross profit, margin, inventory and customer KPIs with sales trend and inventory mix charts.
+- **Inventory** — searchable/filterable vehicle list with cost, asking price, margin, status and full CRUD.
+- **Customers** — contact records, purchase counts and search with full CRUD.
+- **Sales** — record deals, choose vehicle/customer/payment method, automatic vehicle status synchronisation, status workflow and deletion.
+- **Expenses** — categorized operating costs, filtering, totals and CRUD.
+- **Employees** — staff directory with role management, activation and safe deletion/preservation of sales history (admin only).
+- **Reports** — revenue/profit trends, expense breakdown, salesperson performance, inventory status and transaction drilldowns.
+- **Settings** — business profile, currency, timezone and workspace information.
+- **Access control** — signed httpOnly session cookies, role-aware navigation and server-side permission checks.
 
-## Project layout
+## Stack
 
-```
-backend/    Express + TypeScript API, Prisma schema & migrations
-frontend/   React + TypeScript + Vite SPA
-```
+| Layer | Technology |
+| --- | --- |
+| Framework | Next.js 16 (App Router), React 19 |
+| Styling | Tailwind CSS 4 with custom tokens, native dialogs, responsive container-query tables |
+| Database | SQLite via Prisma 6 (portable schema) |
+| Auth | JOSE HS256 JWT in httpOnly cookie, bcryptjs password hashing |
+| Validation | Zod schemas shared by all server actions |
+| Charts | Recharts 3 |
+| Icons | lucide-react |
 
 ## Getting started
 
-### 1. Backend
-
 ```bash
-cd backend
-cp .env.example .env
 npm install
-npx prisma migrate dev --name init   # creates the SQLite DB and applies schema
-npx prisma db seed                   # optional: seed demo data
-npm run dev                          # http://localhost:4000
+npm run db:generate
+npm run db:push
+npm run db:seed
+npm run dev
 ```
 
-Seeded demo logins (from `prisma/seed.ts`):
-- **Admin:** `admin@showroom.com` / `Admin123!`
-- **Salesperson:** `sales@showroom.com` / `Sales123!`
+Open <http://localhost:3000>.
 
-If you skip seeding, the first account you register through the UI becomes
-the admin (registration auto-closes after that — new staff are then created
-from the Employees page).
+### Demo accounts
 
-### 2. Frontend
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@showroom.com` | `Admin123!` |
+| Manager | `manager@showroom.com` | `Manager123!` |
+| Salesperson | `sales@showroom.com` | `Sales123!` |
 
-```bash
-cd frontend
-npm install
-npm run dev                          # http://localhost:5173
+The seed is idempotent. If no users exist, the login page also offers a one-time admin setup flow.
+
+## Environment
+
+Create `.env` (see `.env.example`):
+
+```env
+DATABASE_URL="file:./showroom.db"
+AUTH_SECRET="a-long-random-string"
 ```
 
-The Vite dev server proxies `/api/*` to `http://localhost:4000`, so just run
-both servers side by side.
+## Scripts
 
-### 3. Production build
+- `npm run dev` — start the development server on `0.0.0.0:3000`
+- `npm run build` — production build
+- `npm run start` — start the production server
+- `npm run typecheck` — TypeScript check
+- `npm run db:generate` — generate Prisma client
+- `npm run db:push` — sync the schema to SQLite
+- `npm run db:seed` — load demo data
+- `npm run db:studio` — open Prisma Studio
 
-```bash
-# backend
-cd backend && npm run build && npm start
+## Reference material
 
-# frontend
-cd frontend && npm run build         # outputs static assets to frontend/dist
-```
+The implementation drew from the `nextjs-r1`–`nextjs-r7` reference repositories:
 
-Serve `frontend/dist` with any static host (Nginx, Vercel, Netlify, etc.) and
-point it at your deployed API, or serve it from the Express app.
+- **r2** — feature-first CRUD architecture, data-table and form patterns.
+- **r1** — ERP screen variety and dashboard composition.
+- **r3** — typed data adapters, advanced list UX and saved-view concepts.
+- **r4** — auth/RBAC and backend/mock seams.
+- **r6** — enterprise permissions and commerce domain patterns.
+- **r5/r7** — visual and component inspiration only.
 
-## Switching to Postgres/MySQL for production
-
-1. In `backend/prisma/schema.prisma`, change the datasource provider from
-   `sqlite` to `postgresql` (or `mysql`).
-2. Set `DATABASE_URL` in `backend/.env` to your connection string.
-3. Run `npx prisma migrate deploy`.
-
-(The schema deliberately stores enum-like fields such as `Vehicle.status` and
-`Sale.status` as validated strings rather than native `enum`s so it works
-identically on SQLite and Postgres/MySQL without a migration rewrite.)
-
-## API overview
-
-All endpoints are under `/api` and (except `/api/auth/*` and `/api/health`)
-require `Authorization: Bearer <token>`.
-
-| Route | Description |
-|---|---|
-| `POST /api/auth/register` | Bootstrap the first admin account (closes after first user) |
-| `POST /api/auth/login` | Log in, returns JWT + user |
-| `GET /api/auth/me` | Current user profile |
-| `GET/POST/PUT/DELETE /api/vehicles` | Inventory CRUD |
-| `GET/POST/PUT/DELETE /api/customers` | Customer CRUD |
-| `GET/POST/PUT/DELETE /api/sales` | Sales CRUD (vehicle status kept in sync) |
-| `GET/POST/PUT/DELETE /api/employees` | Staff management (Admin only) |
-| `GET/POST/PUT/DELETE /api/expenses` | Expense tracking |
-| `GET /api/dashboard/summary` | KPI summary |
-| `GET /api/dashboard/trend?months=6` | Revenue/profit/sales trend |
+The original Express routes and Vite screens remain under `backend/` and `frontend/` for reference; the Next.js app lives in `src/`.

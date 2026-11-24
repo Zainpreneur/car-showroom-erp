@@ -19,5 +19,15 @@ frontend/node_modules/
 backend/node_modules/
 backend/dist/
 
+# Next.js
+.next/
+out/
+
+# Local database
+prisma/*.db
+prisma/*.db-journal
+prisma/*.db-shm
+prisma/*.db-wal
+
 # TypeScript build info
 *.tsbuildinfo
